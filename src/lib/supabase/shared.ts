@@ -8,7 +8,9 @@ export const AUTH_COOKIE = "sb-haendler-auth";
 export const VIA_PROXY = process.env.NEXT_PUBLIC_SUPABASE_PROXY === "1";
 
 export function browserSupabaseUrl() {
-  return VIA_PROXY ? `${window.location.origin}/sb` : process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  // Beim Vorrendern auf dem Server gibt es kein window; dann die direkte Adresse verwenden
+  if (VIA_PROXY && typeof window !== "undefined") return `${window.location.origin}/sb`;
+  return process.env.NEXT_PUBLIC_SUPABASE_URL!;
 }
 
 export const publicStorageBase = VIA_PROXY ? "/sb" : process.env.NEXT_PUBLIC_SUPABASE_URL;

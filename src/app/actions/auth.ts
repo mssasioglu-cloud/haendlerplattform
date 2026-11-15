@@ -86,3 +86,35 @@ export async function completeOnboarding(input: {
   }
   redirect("/status");
 }
+
+// "Passwort vergessen": schickt einen Link zum Zurücksetzen. Die Antwort ist immer gleich,
+// damit sich nicht herausfinden lässt, welche E-Mail-Adressen registriert sind.
+export async function requestPasswordReset(_: ActionState, fd: FormData): Promise<ActionState> {
+  const email = String(fd.get("email") ?? "").trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Bitte eine gültige E-Mail-Adresse eingeben." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: absoluteUrl("/auth/confirm?next=/passwort-neu"),
+  });
+  if (error) console.error("Passwort-Link fehlgeschlagen:", error.message);
+  return { ok: "Falls ein Konto mit dieser Adresse existiert, haben wir Ihnen einen Link zum Zurücksetzen geschickt. Bitte prüfen Sie auch den Spam-Ordner." };
+}
+
+// Neues Passwort setzen (nach dem Link aus der E-Mail oder im Konto)
+export async function updatePassword(_: ActionState, fd: FormData): Promise<ActionState> {
+  const password = String(fd.get("password") ?? "");
+  const repeat = String(fd.get("password_repeat") ?? "");
+  if (password.length < 8) return { error: "Das Passwort muss mindestens 8 Zeichen lang sein." };
+  if (password !== repeat) return { error: "Die beiden Passwörter stimmen nicht überein." };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Der Link ist abgelaufen. Bitte fordern Sie einen neuen an." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return { error: error.message.includes("different")
+      ? "Bitte wählen Sie ein anderes Passwort als bisher."
+      : "Das Passwort konnte nicht geändert werden. Bitte erneut versuchen." };
+  }
+  if (fd.get("from") === "konto") return { ok: "Passwort geändert." };
+  redirect("/suche");
+}

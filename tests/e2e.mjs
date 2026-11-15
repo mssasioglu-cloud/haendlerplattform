@@ -552,6 +552,79 @@ try {
     await shot(p, "19-mobil-inserieren", true);
     await m.close();
   }
+
+  console.log("\n16. Passwort vergessen und ändern");
+  {
+    const MAIL = "http://127.0.0.1:54324/api/v1";
+    const anon = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await anon.newPage();
+    await p.goto(`${BASE}/login`);
+    await p.getByRole("link", { name: "Passwort vergessen?" }).click();
+    await p.waitForURL("**/passwort-vergessen");
+    await p.fill("#reset-email", `niemand-${run}@test.example`);
+    await p.getByRole("button", { name: "Link anfordern" }).click();
+    const unknownMsg = await p.getByRole("status").innerText();
+    await p.goto(`${BASE}/passwort-vergessen`);
+    await p.fill("#reset-email", b.email);
+    await p.getByRole("button", { name: "Link anfordern" }).click();
+    const knownMsg = await p.getByRole("status").innerText();
+    check("Gleiche Antwort für bekannte und unbekannte Adresse", unknownMsg === knownMsg && knownMsg.includes("Falls ein Konto"));
+
+    let link = null;
+    for (let i = 0; i < 20 && !link; i++) {
+      const list = await (await fetch(`${MAIL}/search?query=${encodeURIComponent(`to:${b.email}`)}`)).json();
+      const m = (list.messages ?? [])[0];
+      if (m) {
+        const full = await (await fetch(`${MAIL}/message/${m.ID}`)).json();
+        link = ((full.HTML || full.Text || "").match(/https?:\/\/[^"'\s<>]+verify[^"'\s<>]+/) || [])[0]?.replace(/&amp;/g, "&") ?? null;
+      }
+      if (!link) await p.waitForTimeout(500);
+    }
+    check("Mail mit Link zum Zurücksetzen verschickt", !!link);
+    if (link) {
+      await p.goto(link);
+      await p.waitForURL("**/passwort-neu");
+      await p.waitForLoadState("networkidle");
+      await p.waitForTimeout(1500);
+      await shot(p, "26-passwort-neu");
+      await p.fill("#pw-new", "NeuesPasswort99");
+      await p.fill("#pw-repeat", "Anders99999");
+      await p.getByRole("button", { name: "Passwort speichern" }).click();
+      check("Abweichende Wiederholung wird abgelehnt", await p.getByText("stimmen nicht überein").first().waitFor({ timeout: 10000 }).then(() => true, () => false));
+      await p.fill("#pw-new", "NeuesPasswort99");
+      await p.fill("#pw-repeat", "NeuesPasswort99");
+      await p.getByRole("button", { name: "Passwort speichern" }).click();
+      await p.waitForURL("**/suche");
+      check("Neues Passwort gesetzt, Händler ist angemeldet", p.url().endsWith("/suche"));
+    }
+    await anon.close();
+
+    const fresh = await browser.newContext();
+    const fp = await fresh.newPage();
+    await fp.goto(`${BASE}/login`);
+    await fp.fill("#email", b.email);
+    await fp.fill("#password", "Geheim1234!");
+    await fp.click('button[type="submit"]');
+    check("Altes Passwort funktioniert nicht mehr", await fp.getByText("E-Mail oder Passwort ist falsch").first().waitFor({ timeout: 10000 }).then(() => true, () => false));
+    check("E-Mail bleibt nach Fehlversuch im Feld", (await fp.locator("#email").inputValue()) === b.email);
+    await fp.fill("#password", "NeuesPasswort99");
+    await fp.click('button[type="submit"]');
+    await fp.waitForURL("**/suche");
+    check("Anmeldung mit neuem Passwort", fp.url().endsWith("/suche"));
+
+    await fp.goto(`${BASE}/konto`);
+    await fp.waitForLoadState("networkidle");
+    await fp.waitForTimeout(1500);
+    await fp.fill("#pw-new", "NochEinPasswort77");
+    await fp.fill("#pw-repeat", "NochEinPasswort77");
+    await fp.getByRole("button", { name: "Passwort speichern" }).click();
+    check("Passwort im Konto ändern", await fp.getByText("Passwort geändert.").first().waitFor({ timeout: 10000 }).then(() => true, () => false));
+    await fresh.close();
+
+    const evil = await fetch(`${BASE}/auth/confirm?code=ungueltig&next=//boese.example`, { redirect: "manual" });
+    const loc = evil.headers.get("location") ?? "";
+    check("Weiterleitung auf fremde Seiten wird verhindert", !loc.includes("boese.example") && new URL(loc, BASE).host === new URL(BASE).host);
+  }
 } catch (e) {
   failures.push(`Abbruch: ${e.message.split("\n")[0]}`);
   console.error(e);
