@@ -21,7 +21,7 @@ export function SavingsCalculator({ priceMonthly }: { priceMonthly: number }) {
       <div className="md:text-right" aria-live="polite">
         <p className="eyebrow text-brand-200">Ersparnis pro Jahr</p>
         <p className="price mt-1 text-6xl text-accent">{saving.toLocaleString("de-DE")} €</p>
-        <p className="mt-1 text-xs text-brand-200">gegenüber {priceMonthly.toLocaleString("de-DE", { style: "currency", currency: "EUR" })} im Monat, zzgl. MwSt.</p>
+        <p className="mt-1 text-xs text-brand-200">gegenüber der Flatrate für {priceMonthly.toLocaleString("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 0 })} im Monat, zzgl. MwSt.</p>
       </div>
     </div>
   );

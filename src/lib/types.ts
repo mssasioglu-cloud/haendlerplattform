@@ -13,6 +13,7 @@ export type Dealer = {
   is_admin: boolean;
   is_founding: boolean;
   founding_number: number | null;
+  founding_free_until?: string | null;
   approved_at: string | null;
   created_at: string;
   invite_code?: string | null;

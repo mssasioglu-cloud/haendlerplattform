@@ -21,7 +21,7 @@ export default async function Registrieren() {
       <h1 className="h1">Händler-Account anlegen</h1>
       <p className="mt-2 text-sm text-muted">
         Schritt 1 von 2: Zugangsdaten. Danach tragen Sie Ihre Firmendaten ein und laden den Gewerbenachweis hoch.
-        Die ersten {site.foundingSlots} Händler sind dauerhaft kostenlos dabei.
+        Die ersten {site.foundingSlots} Händler nutzen die Plattform {site.foundingFreeMonths} Monate kostenlos und danach dauerhaft zum Gründerpreis.
       </p>
       {inviter && <p className="notice notice-info mt-4">Sie wurden eingeladen von <strong>{inviter}</strong>.</p>}
       <div className="card mt-6 p-6"><RegisterForm /></div>

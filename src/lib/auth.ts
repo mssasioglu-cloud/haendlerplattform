@@ -10,6 +10,8 @@ export type Session = {
   dealer: Dealer | null;
   priv: DealerPrivate | null;
   hasAccess: boolean;
+  paid: boolean;
+  foundingFreeUntil: string | null; // nur gesetzt, solange die Gratiszeit läuft
 };
 
 // Lädt Nutzer, Händlerprofil und Zugangsstatus (einmal pro Anfrage).
@@ -24,8 +26,9 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const d = dealer as Dealer | null;
   const p = priv as DealerPrivate | null;
   const paid = p?.subscription_status === "active" || p?.subscription_status === "trialing";
-  const hasAccess = !!d && d.status === "freigegeben" && (d.is_founding || d.is_admin || paid);
-  return { userId: user.id, email: user.email ?? "", dealer: d, priv: p, hasAccess };
+  const freeUntil = d?.is_founding && d.founding_free_until && new Date(d.founding_free_until) > new Date() ? d.founding_free_until : null;
+  const hasAccess = !!d && d.status === "freigegeben" && (d.is_admin || !!freeUntil || paid);
+  return { userId: user.id, email: user.email ?? "", dealer: d, priv: p, hasAccess, paid, foundingFreeUntil: freeUntil };
 });
 
 // Für alle Seiten im Händlerbereich: leitet je nach Status an die richtige Stelle weiter.

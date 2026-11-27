@@ -1,7 +1,8 @@
 # HändlerDeal – B2B-Fahrzeugbörse für Händler
 
 Marktplatz, auf dem geprüfte Gewerbetreibende Fahrzeuge an andere Händler vermitteln.
-Flatrate statt Kosten pro Inserat, die ersten 100 Händler sind dauerhaft kostenlos.
+Flatrate statt Kosten pro Inserat: 49 € im Monat (39 € bei Jahreszahlung). Die ersten 100 Händler sind
+12 Monate kostenlos und zahlen danach dauerhaft den Gründerpreis von 19,90 €.
 
 Name, Preis und Anzahl der Gratisplätze stehen in `src/config/site.ts`.
 
@@ -14,7 +15,8 @@ Name, Preis und Anzahl der Gratisplätze stehen in `src/config/site.ts`.
 - Direktchat und Gruppenchats in Echtzeit, Telefon- und WhatsApp-Button
 - Gebote mit Gegenangebot, Suchgesuche-Board, Merkliste, Suchaufträge mit E-Mail
 - Händlerprofile mit Bewertungen
-- Stripe-Abo ab Händler 101, Kundenportal für Rechnungen und Kündigung
+- Stripe-Abo (monatlich, jährlich, Gründerpreis), Gründer können vorab hinterlegen, Kundenportal für Rechnungen und Kündigung
+- Erinnerung an Gründer 30 und 7 Tage vor Ende der Gratiszeit
 - Pflichtangaben und Mängel-Checkliste, Vollständigkeitsanzeige, bevorzugte Anzeige vollständiger Inserate
 - Inserate laufen nach 30 Tagen ab (Verlängern mit einem Klick, Erinnerung per E-Mail über Vercel Cron, `CRON_SECRET`)
 - Preisänderung mit Filter „Preis gesenkt“, Schnellgebot aus der Liste, Antwortzeit am Händlerprofil
@@ -59,7 +61,8 @@ Danach erscheint der Menüpunkt „Admin“.
 1. **Supabase**: Projekt in Region Frankfurt anlegen. `npx supabase link` und `npx supabase db push`
    spielen Schema und PLZ-Daten ein. Unter Authentication → URL Configuration die eigene Domain als
    Site URL und `https://DOMAIN/auth/confirm` als Redirect-URL eintragen.
-2. **Stripe**: Produkt „Händler-Flatrate“ mit monatlichem Preis anlegen (Preis-ID → `STRIPE_PRICE_ID`),
+2. **Stripe**: Produkt „Händler-Flatrate“ mit drei Preisen anlegen: 49 € monatlich (`STRIPE_PRICE_ID`),
+   468 € jährlich (`STRIPE_PRICE_ID_YEARLY`), 19,90 € monatlich als Gründerpreis (`STRIPE_PRICE_ID_FOUNDER`),
    SEPA-Lastschrift in den Zahlungsmethoden aktivieren, Kundenportal aktivieren. Webhook auf
    `https://DOMAIN/api/stripe/webhook` mit den Ereignissen `checkout.session.completed` und
    `customer.subscription.created/updated/deleted` (Signaturgeheimnis → `STRIPE_WEBHOOK_SECRET`).

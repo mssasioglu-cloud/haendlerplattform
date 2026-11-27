@@ -5,9 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAccess, requireAdmin } from "@/lib/auth";
 import { sendMail } from "@/lib/mail";
-import { absoluteUrl } from "@/lib/format";
+import { absoluteUrl, dateDe } from "@/lib/format";
 import { CATEGORIES } from "@/lib/vehicle";
-import { site } from "@/config/site";
+import { site, euro } from "@/config/site";
 import type { ActionState } from "@/lib/types";
 
 const int = (v: FormDataEntryValue | null) => {
@@ -93,14 +93,14 @@ export async function adminSetDealerStatus(fd: FormData) {
   if (!error) {
     const admin = createAdminClient();
     const [{ data: d }, { data: p }] = await Promise.all([
-      admin.from("dealers").select("company_name, is_founding, founding_number").eq("id", dealerId).single(),
+      admin.from("dealers").select("company_name, is_founding, founding_number, founding_free_until").eq("id", dealerId).single(),
       admin.from("dealer_private").select("email").eq("dealer_id", dealerId).single(),
     ]);
     if (d && p?.email) {
       if (status === "freigegeben") {
         await sendMail(p.email, `Ihr Account bei ${site.name} ist freigeschaltet`,
           `Guten Tag,\n\n${d.company_name} wurde geprüft und freigeschaltet.` +
-          (d.is_founding ? `\n\nSie haben Gründerplatz Nr. ${d.founding_number} erhalten und nutzen die Plattform dauerhaft kostenlos.` : "") +
+          (d.is_founding ? `\n\nSie haben Gründerplatz Nr. ${d.founding_number} erhalten: Sie nutzen die Plattform bis zum ${dateDe(d.founding_free_until)} kostenlos und danach dauerhaft zum Gründerpreis von ${euro(site.founderPrice)} pro Monat zzgl. MwSt.` : "") +
           `\n\nJetzt anmelden: ${absoluteUrl("/login")}`);
       } else if (status === "abgelehnt" || status === "gesperrt") {
         await sendMail(p.email, `Ihr Account bei ${site.name}`,

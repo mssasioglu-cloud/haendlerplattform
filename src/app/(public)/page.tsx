@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { site, priceLabel } from "@/config/site";
+import { site, euro } from "@/config/site";
 import { createClient } from "@/lib/supabase/server";
 import { SavingsCalculator } from "@/components/SavingsCalculator";
 
@@ -41,7 +41,7 @@ export default async function Home() {
             </h1>
             <p className="mt-5 max-w-xl text-base text-brand-200 sm:text-lg">
               Inzahlungnahmen und Standuhren direkt an Kollegen verkaufen: unbegrenzt inserieren
-              für {priceLabel()} im Monat statt mehrerer tausend Euro auf Endkundenportalen.
+              zum Festpreis statt mehrerer tausend Euro im Monat auf Endkundenportalen.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/registrieren" className="btn btn-primary px-6 py-3 text-base">Jetzt kostenlos registrieren</Link>
@@ -53,8 +53,8 @@ export default async function Home() {
                 <dd className="price mt-1 text-4xl text-accent">{left}<span className="text-xl text-brand-200"> / {site.foundingSlots}</span></dd>
               </div>
               <div>
-                <dt className="eyebrow text-brand-200">Pro Monat</dt>
-                <dd className="price mt-1 text-4xl">{priceLabel()}</dd>
+                <dt className="eyebrow text-brand-200">Gründer zahlen</dt>
+                <dd className="price mt-1 text-4xl">{site.foundingFreeMonths} Monate 0 €</dd>
               </div>
               <div>
                 <dt className="eyebrow text-brand-200">Inserate</dt>
@@ -139,7 +139,8 @@ export default async function Home() {
           <div>
             <h2 className="font-display text-4xl font-extrabold uppercase leading-none tracking-wide">Noch {left} von {site.foundingSlots} Gratisplätzen</h2>
             <p className="mt-2 max-w-xl text-sm">
-              Die ersten {site.foundingSlots} freigeschalteten Händler nutzen {site.name} dauerhaft kostenlos.
+              Die ersten {site.foundingSlots} freigeschalteten Händler nutzen {site.name} {site.foundingFreeMonths} Monate kostenlos
+              und zahlen danach dauerhaft nur {euro(site.founderPrice)} statt {euro(site.priceMonthly)} im Monat.
             </p>
           </div>
           <Link href="/registrieren" className="btn btn-dark px-6 py-3 text-base">Händler-Account anlegen</Link>

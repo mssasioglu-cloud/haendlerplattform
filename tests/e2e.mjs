@@ -157,6 +157,8 @@ try {
   await approve(admin.page, a);
   check("Händler A ist freigegeben mit Gründerplatz Nr. 1",
     sql(`select status||'|'||is_founding||'|'||founding_number from public.dealers where id='${a.id}'`) === "freigegeben|true|1");
+  check("Gründer hat 12 Monate Gratiszeit",
+    sql(`select (founding_free_until between now() + interval '364 days' and now() + interval '367 days') from public.dealers where id='${a.id}'`) === "t");
   await a.page.goto(`${BASE}/suche`);
   check("Freigegebener Händler erreicht die Suche", a.page.url().includes("/suche"));
 
@@ -360,7 +362,7 @@ try {
     await shot(tp, "23-vorschauseite", true);
     await tp.goto(BASE);
     await tp.fill("#calc-current", "4000");
-    check("Ersparnisrechner rechnet", await tp.getByText("47.761 €").first().isVisible());
+    check("Ersparnisrechner rechnet mit 49 € Flatrate", (await tp.locator("main").innerText()).replace(/\u00a0/g, " ").includes("47.412 €"));
     await shot(tp, "24-startseite-rechner", true);
     const noAuth = await fetch(`${BASE}/api/cron/ablauf`);
     const withAuth = await fetch(`${BASE}/api/cron/ablauf`, { headers: { Authorization: "Bearer testcron" } });
@@ -435,6 +437,9 @@ try {
   check("Freigabe ohne freien Gründerplatz", rpc.ok && sql(`select status||'|'||is_founding from public.dealers where id='${c.id}'`) === "freigegeben|false");
   await c.page.goto(`${BASE}/suche`);
   check("Händler ohne Gratisplatz landet auf der Abo-Seite", c.page.url().endsWith("/abo"));
+  check("Abo-Seite zeigt 49 € monatlich und 39 € jährlich",
+    await c.page.getByRole("button", { name: "Monatlich buchen" }).first().isVisible()
+    && /49 €[\s\S]*39 €/.test((await c.page.locator("main").innerText()).replace(/\u00a0/g, " ")));
   await shot(c.page, "16-abo");
 
   const Stripe = (await import("stripe")).default;
@@ -454,6 +459,38 @@ try {
   await send("customer.subscription.deleted", "canceled");
   await c.page.goto(`${BASE}/suche`);
   check("Nach Kündigung ist der Zugang wieder gesperrt", c.page.url().endsWith("/abo"));
+
+  console.log("\n13b. Gründer nach der Gratiszeit");
+  {
+    const freeUntil = sql(`select founding_free_until from public.dealers where id='${a.id}'`);
+    await a.page.goto(`${BASE}/konto`);
+    check("Konto zeigt Gratiszeit und Gründerpreis", /Kostenlos bis[\s\S]*19,90 €/.test((await a.page.locator("main").innerText()).replace(/\u00a0/g, " ")));
+    await shot(a.page, "27-konto-gruender", true);
+    // Erinnerungslauf: Gratiszeit endet in 7 Tagen
+    sql(`update public.dealers set founding_free_until = now() + interval '6 days 12 hours' where id='${a.id}'`);
+    const logFile = process.env.SERVER_LOG;
+    const before = logFile ? fs.readFileSync(logFile, "utf8").length : 0;
+    const cron = await (await fetch(`${BASE}/api/cron/ablauf`, { headers: { Authorization: "Bearer testcron" } })).json();
+    const log = logFile ? fs.readFileSync(logFile, "utf8").slice(before) : "";
+    check("Erinnerung 7 Tage vor Ende der Gratiszeit", cron.founderMails === 1 && (!logFile || (log.includes(a.email) && log.includes("endet in 7 Tagen"))));
+    // Gratiszeit abgelaufen
+    sql(`update public.dealers set founding_free_until = now() - interval '1 day' where id='${a.id}'`);
+    await a.page.goto(`${BASE}/suche`);
+    check("Nach der Gratiszeit landet der Gründer auf der Abo-Seite", a.page.url().endsWith("/abo"));
+    check("Abo-Seite zeigt den Gründerpreis 19,90 €",
+      await a.page.getByRole("button", { name: /Gründerpreis für 19,90/ }).first().isVisible());
+    await shot(a.page, "28-abo-gruender", true);
+    const payload = JSON.stringify({ id: `evt_${Date.now()}_g`, object: "event", type: "customer.subscription.created",
+      data: { object: { id: "sub_test_g", object: "subscription", customer: "cus_test_g", status: "trialing", metadata: { dealer_id: a.id },
+        items: { data: [{ current_period_end: Math.floor(Date.now() / 1000) + 2592000 }] } } } });
+    const header = stripe.webhooks.generateTestHeaderString({ payload, secret: "whsec_testsecret" });
+    await fetch(`${BASE}/api/stripe/webhook`, { method: "POST", headers: { "stripe-signature": header }, body: payload });
+    await a.page.goto(`${BASE}/suche`);
+    check("Mit hinterlegtem Gründerabo wieder Zugang", a.page.url().includes("/suche"));
+    // Ausgangszustand wiederherstellen, damit die folgenden Prüfungen unverändert laufen
+    sql(`update public.dealers set founding_free_until = '${freeUntil}' where id='${a.id}'`);
+    sql(`update public.dealer_private set subscription_status = null, stripe_subscription_id = null, stripe_customer_id = null where dealer_id='${a.id}'`);
+  }
 
   console.log("\n14. Zugriffsschutz direkt an der Datenbank-Schnittstelle (RLS)");
   const rest = async (pathname, bearer) => {
@@ -478,6 +515,8 @@ try {
     method: "PATCH", headers: { apikey: anon, Authorization: `Bearer ${bearer}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(body) });
   let pr = await patch("dealers", `id=eq.${b.id}`, { is_admin: true }, tb);
   check("Händler kann sich nicht selbst zum Admin machen", pr.status >= 400 && sql(`select is_admin from public.dealers where id='${b.id}'`) === "f");
+  pr = await patch("dealers", `id=eq.${c.id}`, { founding_free_until: "2099-01-01T00:00:00Z" }, tc);
+  check("Händler kann seine Gratiszeit nicht selbst verlängern", pr.status >= 400);
   pr = await patch("dealers", `id=eq.${c.id}`, { is_founding: true }, tc);
   check("Händler kann sich keinen Gründerplatz geben", pr.status >= 400);
   pr = await patch("dealer_private", `dealer_id=eq.${c.id}`, { subscription_status: "active" }, tc);

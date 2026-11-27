@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireAccess } from "@/lib/auth";
-import { openPortal } from "@/app/actions/billing";
+import { openPortal, startCheckout } from "@/app/actions/billing";
+import { stripeConfigured } from "@/lib/stripe";
 import { ProfileForm } from "./ProfileForm";
-import { site, priceLabel } from "@/config/site";
+import { site, euro } from "@/config/site";
 import { dateDe, absoluteUrl } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CopyField } from "@/components/CopyField";
@@ -10,7 +11,8 @@ import { PasswordForm } from "@/components/PasswordForm";
 
 export const metadata = { title: "Konto" };
 
-export default async function Konto() {
+export default async function Konto({ searchParams }: { searchParams: Promise<{ erfolg?: string }> }) {
+  const { erfolg } = await searchParams;
   const s = await requireAccess();
   const d = s.dealer;
   const { count: invited } = await createAdminClient().from("dealers").select("id", { count: "exact", head: true }).eq("invited_by", s.userId);
@@ -23,24 +25,38 @@ export default async function Konto() {
       <aside className="space-y-4">
         <div className="card p-5">
           <h2 className="h2">Mitgliedschaft</h2>
-          {d.is_founding ? (
-            <p className="mt-2 text-sm">
-              <span className="badge bg-urgent-bg text-urgent">Gründerplatz Nr. {d.founding_number}</span>
-              <span className="mt-2 block text-muted">Sie nutzen {site.name} dauerhaft kostenlos.</span>
-            </p>
-          ) : d.is_admin && !s.priv?.subscription_status ? (
-            <p className="mt-2 text-sm text-muted">Administrator-Zugang ohne Abo.</p>
-          ) : (
+          {erfolg && <p className="notice notice-ok mt-2">Danke, Ihr Abo ist hinterlegt.</p>}
+          {d.is_founding && (
+            <p className="mt-2"><span className="badge bg-urgent-bg text-urgent">Gründerplatz Nr. {d.founding_number}</span></p>
+          )}
+          {s.paid ? (
             <>
               <p className="mt-2 text-sm text-muted">
-                Händler-Flatrate, {priceLabel()} pro Monat zzgl. MwSt.
-                {s.priv?.current_period_end && <> Nächste Abrechnung am {dateDe(s.priv.current_period_end)}.</>}
+                {d.is_founding ? `Gründerpreis ${euro(site.founderPrice)} pro Monat zzgl. MwSt.` : "Händler-Flatrate zzgl. MwSt."}
+                {s.priv?.subscription_status === "trialing" && s.foundingFreeUntil
+                  ? <> Erste Abbuchung nach der Gratiszeit am {dateDe(s.foundingFreeUntil)}.</>
+                  : s.priv?.current_period_end && <> Nächste Abrechnung am {dateDe(s.priv.current_period_end)}.</>}
               </p>
               <form action={openPortal} className="mt-3">
                 <button className="btn btn-secondary w-full">Zahlung, Rechnungen und Kündigung</button>
               </form>
             </>
-          )}
+          ) : s.foundingFreeUntil ? (
+            <>
+              <p className="mt-2 text-sm text-muted">
+                Kostenlos bis <strong className="text-ink">{dateDe(s.foundingFreeUntil)}</strong>, danach dauerhaft
+                {" "}{euro(site.founderPrice)} pro Monat zzgl. MwSt. statt {euro(site.priceMonthly)}.
+              </p>
+              {stripeConfigured() && (
+                <form action={startCheckout} className="mt-3">
+                  <button className="btn btn-primary w-full">Gründerpreis jetzt sichern</button>
+                  <p className="mt-1 text-xs text-muted">Abgebucht wird erst nach der Gratiszeit. Jederzeit kündbar.</p>
+                </form>
+              )}
+            </>
+          ) : d.is_admin ? (
+            <p className="mt-2 text-sm text-muted">Administrator-Zugang ohne Abo.</p>
+          ) : null}
         </div>
         {d.invite_code && (
           <div className="card overflow-hidden">

@@ -1,4 +1,4 @@
-import { site, priceLabel } from "@/config/site";
+import { site, euro } from "@/config/site";
 import { DraftBanner } from "@/components/DraftBanner";
 
 export const metadata = { title: "AGB" };
@@ -31,14 +31,14 @@ export default function Agb() {
       </ul>
       <h2>§ 4 Preise und Zahlung</h2>
       <ul>
-        <li>Die Nutzung kostet {priceLabel()} pro Monat zuzüglich gesetzlicher Umsatzsteuer und umfasst eine unbegrenzte Anzahl an Inseraten.</li>
-        <li>Die ersten {site.foundingSlots} freigeschalteten Nutzer („Gründerplätze“) nutzen die Plattform dauerhaft kostenfrei, solange der Account besteht und nicht wegen Verstößen gesperrt wird.</li>
+        <li>Die Nutzung kostet {euro(site.priceMonthly)} pro Monat bei monatlicher Zahlung oder {euro(site.priceYearlyMonthly * 12)} pro Jahr bei jährlicher Zahlung, jeweils zuzüglich gesetzlicher Umsatzsteuer, und umfasst eine unbegrenzte Anzahl an Inseraten.</li>
+        <li>Die ersten {site.foundingSlots} freigeschalteten Nutzer („Gründerplätze“) nutzen die Plattform ab Freischaltung {site.foundingFreeMonths} Monate kostenfrei. Danach gilt für sie dauerhaft ein Gründerpreis von {euro(site.founderPrice)} pro Monat zuzüglich Umsatzsteuer, solange das Abonnement ohne Unterbrechung besteht und der Account nicht wegen Verstößen gesperrt wird. Ohne gebuchtes Abonnement endet der Zugang mit Ablauf der Gratiszeit.</li>
         <li>Die Abrechnung erfolgt monatlich im Voraus über den Zahlungsdienstleister Stripe.</li>
       </ul>
       <h2>§ 5 Laufzeit und Kündigung</h2>
       <p>
-        Das Abonnement läuft auf unbestimmte Zeit und kann jederzeit zum Ende des laufenden Abrechnungsmonats
-        gekündigt werden. Das Recht zur außerordentlichen Kündigung bleibt unberührt.
+        Das Abonnement läuft auf unbestimmte Zeit und kann jederzeit zum Ende des laufenden Abrechnungszeitraums
+        (Monat bzw. Jahr) gekündigt werden. Das Recht zur außerordentlichen Kündigung bleibt unberührt.
       </p>
       <h2>§ 6 Pflichten der Nutzer</h2>
       <ul>
