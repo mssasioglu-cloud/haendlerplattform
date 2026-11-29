@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { site, euro } from "@/config/site";
+import { site, euro, vatSuffix } from "@/config/site";
 import { createClient } from "@/lib/supabase/server";
 import { SavingsCalculator } from "@/components/SavingsCalculator";
 
@@ -95,7 +95,7 @@ export default async function Home() {
       <section className="mx-auto max-w-6xl px-4 pt-14">
         <p className="eyebrow">Ersparnisrechner</p>
         <h2 className="mb-6 mt-2 font-display text-4xl font-extrabold uppercase leading-none tracking-wide">Was bleibt bei Ihnen hängen?</h2>
-        <SavingsCalculator priceMonthly={site.priceMonthly} />
+        <SavingsCalculator priceMonthly={site.priceMonthly} vatSuffix={vatSuffix(", ")} />
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-14">

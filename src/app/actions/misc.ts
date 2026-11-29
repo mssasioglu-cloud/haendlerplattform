@@ -7,7 +7,7 @@ import { requireAccess, requireAdmin } from "@/lib/auth";
 import { sendMail } from "@/lib/mail";
 import { absoluteUrl, dateDe } from "@/lib/format";
 import { CATEGORIES } from "@/lib/vehicle";
-import { site, euro } from "@/config/site";
+import { site, euro, vatSuffix } from "@/config/site";
 import type { ActionState } from "@/lib/types";
 
 const int = (v: FormDataEntryValue | null) => {
@@ -100,7 +100,7 @@ export async function adminSetDealerStatus(fd: FormData) {
       if (status === "freigegeben") {
         await sendMail(p.email, `Ihr Account bei ${site.name} ist freigeschaltet`,
           `Guten Tag,\n\n${d.company_name} wurde geprüft und freigeschaltet.` +
-          (d.is_founding ? `\n\nSie haben Gründerplatz Nr. ${d.founding_number} erhalten: Sie nutzen die Plattform bis zum ${dateDe(d.founding_free_until)} kostenlos und danach dauerhaft zum Gründerpreis von ${euro(site.founderPrice)} pro Monat zzgl. MwSt.` : "") +
+          (d.is_founding ? `\n\nSie haben Gründerplatz Nr. ${d.founding_number} erhalten: Sie nutzen die Plattform bis zum ${dateDe(d.founding_free_until)} kostenlos und danach dauerhaft zum Gründerpreis von ${euro(site.founderPrice)} pro Monat${vatSuffix()}` : "") +
           `\n\nJetzt anmelden: ${absoluteUrl("/login")}`);
       } else if (status === "abgelehnt" || status === "gesperrt") {
         await sendMail(p.email, `Ihr Account bei ${site.name}`,

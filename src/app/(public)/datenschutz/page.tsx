@@ -9,7 +9,7 @@ export default function Datenschutz() {
       <h1 className="h1 mb-4">Datenschutzerklärung</h1>
       <DraftBanner />
       <h2>1. Verantwortlicher</h2>
-      <p>{site.company.name}, {site.company.street}, {site.company.city}. E-Mail: {site.supportEmail}</p>
+      <p>{site.company.name}, Inhaber {site.company.represented}, {site.company.street}, {site.company.city}. Telefon: {site.company.phone}, E-Mail: {site.supportEmail}</p>
       <h2>2. Welche Daten wir verarbeiten</h2>
       <ul>
         <li>Account-Daten: E-Mail-Adresse, Passwort (verschlüsselt gespeichert).</li>
@@ -32,7 +32,7 @@ export default function Datenschutz() {
       </p>
       <h2>5. Auftragsverarbeiter</h2>
       <ul>
-        <li>Supabase (Datenbank, Anmeldung, Dateiablage), Serverstandort Frankfurt am Main.</li>
+        <li>Supabase (Datenbank, Anmeldung, Dateiablage), Serverstandort Paris (EU).</li>
         <li>Vercel (Hosting der Website).</li>
         <li>Stripe Payments Europe Ltd. (Zahlungsabwicklung).</li>
         <li>Resend (Versand von Benachrichtigungs-E-Mails).</li>

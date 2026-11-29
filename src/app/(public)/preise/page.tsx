@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { site, euro } from "@/config/site";
+import { site, euro, vatSuffix, vatNote } from "@/config/site";
 
 export const metadata = { title: "Preise" };
 
@@ -27,23 +27,24 @@ export default function Preise() {
             <p className="eyebrow">Gründerplatz · nur {site.foundingSlots} Plätze</p>
             <p className="price mt-3 text-6xl">0 €</p>
             <p className="mt-2 text-sm text-muted">
-              {site.foundingFreeMonths} Monate, danach <strong className="text-ink">dauerhaft {euro(site.founderPrice)}</strong> pro Monat zzgl. MwSt.
+              {site.foundingFreeMonths} Monate, danach <strong className="text-ink">dauerhaft {euro(site.founderPrice)}</strong> pro Monat{vatSuffix()}
             </p>
             <Link href="/registrieren" className="btn btn-primary mt-5 w-full py-3">Gründerplatz sichern</Link>
           </div>
           <div className="card p-6">
             <p className="eyebrow">Flatrate monatlich</p>
             <p className="price mt-3 text-6xl">{euro(site.priceMonthly)}</p>
-            <p className="mt-2 text-sm text-muted">pro Monat zzgl. MwSt., monatlich kündbar</p>
+            <p className="mt-2 text-sm text-muted">pro Monat{vatSuffix()}, monatlich kündbar</p>
             <Link href="/registrieren" className="btn btn-secondary mt-5 w-full py-3">Registrieren</Link>
           </div>
           <div className="card p-6">
             <p className="eyebrow">Flatrate jährlich · 20 % günstiger</p>
             <p className="price mt-3 text-6xl">{euro(site.priceYearlyMonthly)}</p>
-            <p className="mt-2 text-sm text-muted">pro Monat, {euro(site.priceYearlyMonthly * 12)} jährlich zzgl. MwSt.</p>
+            <p className="mt-2 text-sm text-muted">pro Monat, {euro(site.priceYearlyMonthly * 12)} jährlich{vatSuffix()}</p>
             <Link href="/registrieren" className="btn btn-dark mt-5 w-full py-3">Registrieren</Link>
           </div>
         </div>
+        <p className="mt-3 text-xs text-muted" data-testid="vat-note">{vatNote}</p>
         <div className="card mt-4 p-6">
           <h2 className="h2">In allen Varianten enthalten</h2>
           <ul className="mt-4 grid gap-2.5 text-sm sm:grid-cols-2">

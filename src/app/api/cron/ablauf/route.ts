@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMail } from "@/lib/mail";
 import { absoluteUrl, dateDe } from "@/lib/format";
-import { site, euro } from "@/config/site";
+import { site, euro, vatSuffix } from "@/config/site";
 
 // Täglicher Lauf (Vercel Cron): erinnert Händler an Inserate, die in drei Tagen ablaufen, und Gründer
 // 30 und 7 Tage vor Ende ihrer Gratiszeit. Die Zeitfenster sind je genau einen Tag breit,
@@ -58,7 +58,7 @@ async function remindFounders(db: ReturnType<typeof createAdminClient>) {
       await sendMail(p.email, `Ihre Gratiszeit bei ${site.name} endet in ${days} Tagen`,
         `Ihr Gründerplatz ist bis zum ${dateDe(f.founding_free_until)} kostenlos.\n\n` +
         `Danach behalten Sie als Gründungsmitglied dauerhaft den Gründerpreis von ${euro(site.founderPrice)} pro Monat ` +
-        `zzgl. MwSt. statt ${euro(site.priceMonthly)}. Damit Ihr Zugang ohne Unterbrechung weiterläuft, hinterlegen Sie ` +
+        `${vatSuffix("").trim() ? vatSuffix("") + " " : ""}statt ${euro(site.priceMonthly)}. Damit Ihr Zugang ohne Unterbrechung weiterläuft, hinterlegen Sie ` +
         `den Gründerpreis jetzt; abgebucht wird erst nach der Gratiszeit:\n${absoluteUrl("/konto")}`);
       sent++;
     }

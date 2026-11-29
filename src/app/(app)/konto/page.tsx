@@ -3,7 +3,7 @@ import { requireAccess } from "@/lib/auth";
 import { openPortal, startCheckout } from "@/app/actions/billing";
 import { stripeConfigured } from "@/lib/stripe";
 import { ProfileForm } from "./ProfileForm";
-import { site, euro } from "@/config/site";
+import { site, euro, vatSuffix } from "@/config/site";
 import { dateDe, absoluteUrl } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CopyField } from "@/components/CopyField";
@@ -32,7 +32,7 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
           {s.paid ? (
             <>
               <p className="mt-2 text-sm text-muted">
-                {d.is_founding ? `Gründerpreis ${euro(site.founderPrice)} pro Monat zzgl. MwSt.` : "Händler-Flatrate zzgl. MwSt."}
+                {d.is_founding ? `Gründerpreis ${euro(site.founderPrice)} pro Monat${vatSuffix()}.` : "Händler-Flatrate."}
                 {s.priv?.subscription_status === "trialing" && s.foundingFreeUntil
                   ? <> Erste Abbuchung nach der Gratiszeit am {dateDe(s.foundingFreeUntil)}.</>
                   : s.priv?.current_period_end && <> Nächste Abrechnung am {dateDe(s.priv.current_period_end)}.</>}
@@ -45,7 +45,7 @@ export default async function Konto({ searchParams }: { searchParams: Promise<{ 
             <>
               <p className="mt-2 text-sm text-muted">
                 Kostenlos bis <strong className="text-ink">{dateDe(s.foundingFreeUntil)}</strong>, danach dauerhaft
-                {" "}{euro(site.founderPrice)} pro Monat zzgl. MwSt. statt {euro(site.priceMonthly)}.
+                {" "}{euro(site.founderPrice)} pro Monat{vatSuffix()} statt {euro(site.priceMonthly)}.
               </p>
               {stripeConfigured() && (
                 <form action={startCheckout} className="mt-3">

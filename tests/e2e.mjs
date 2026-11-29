@@ -122,6 +122,15 @@ try {
     await shot(p, "01-startseite", true);
     await p.goto(`${BASE}/preise`);
     await shot(p, "02-preise");
+    const preise = (await p.locator("main").innerText()).replace(/\u00a0/g, " ");
+    check("Preise ohne „zzgl. MwSt.“ und mit § 19-Hinweis", !preise.includes("zzgl. MwSt.") && preise.includes("§ 19 UStG"));
+    await p.goto(`${BASE}/impressum`);
+    const imp = await p.locator("main").innerText();
+    check("Impressum mit Firmendaten und ohne Platzhalter",
+      imp.includes("nordgut8en") && imp.includes("Mehmet Selim Sasioglu") && imp.includes("38112 Braunschweig")
+      && imp.includes("kontakt@haendlerdeal.de") && !/\[[^\]]+\]/.test(imp) && !imp.includes("Umsatzsteuer-Identifikationsnummer"));
+    await p.goto(`${BASE}/datenschutz`);
+    check("Datenschutz nennt Serverstandort Paris", (await p.locator("main").innerText()).includes("Paris (EU)"));
     await p.setViewportSize({ width: 390, height: 844 });
     await p.goto(BASE);
     check("Startseite mobil ohne horizontales Scrollen", !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
@@ -477,6 +486,7 @@ try {
     sql(`update public.dealers set founding_free_until = now() - interval '1 day' where id='${a.id}'`);
     await a.page.goto(`${BASE}/suche`);
     check("Nach der Gratiszeit landet der Gründer auf der Abo-Seite", a.page.url().endsWith("/abo"));
+    check("Abo-Seite ohne „zzgl. MwSt.“", !(await a.page.locator("main").innerText()).includes("zzgl. MwSt."));
     check("Abo-Seite zeigt den Gründerpreis 19,90 €",
       await a.page.getByRole("button", { name: /Gründerpreis für 19,90/ }).first().isVisible());
     await shot(a.page, "28-abo-gruender", true);

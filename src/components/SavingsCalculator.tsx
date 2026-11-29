@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 // Ersparnisrechner für die Startseite: bisherige Portalkosten gegen die Flatrate
-export function SavingsCalculator({ priceMonthly }: { priceMonthly: number }) {
+export function SavingsCalculator({ priceMonthly, vatSuffix = "" }: { priceMonthly: number; vatSuffix?: string }) {
   const [current, setCurrent] = useState("3500");
   const n = Math.max(0, Number.parseInt(current.replace(/\D/g, ""), 10) || 0);
   const saving = Math.max(0, Math.round((n - priceMonthly) * 12));
@@ -21,7 +21,7 @@ export function SavingsCalculator({ priceMonthly }: { priceMonthly: number }) {
       <div className="md:text-right" aria-live="polite">
         <p className="eyebrow text-brand-200">Ersparnis pro Jahr</p>
         <p className="price mt-1 text-6xl text-accent">{saving.toLocaleString("de-DE")} €</p>
-        <p className="mt-1 text-xs text-brand-200">gegenüber der Flatrate für {priceMonthly.toLocaleString("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 0 })} im Monat, zzgl. MwSt.</p>
+        <p className="mt-1 text-xs text-brand-200">gegenüber der Flatrate für {priceMonthly.toLocaleString("de-DE", { style: "currency", currency: "EUR", minimumFractionDigits: 0 })} im Monat{vatSuffix}.</p>
       </div>
     </div>
   );

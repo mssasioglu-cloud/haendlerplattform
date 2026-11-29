@@ -7,17 +7,29 @@ export const site = {
   founderPrice: 19.9, // dauerhafter Gründerpreis nach der Gratiszeit, netto
   foundingSlots: 100, // so viele Händler erhalten einen Gründerplatz
   foundingFreeMonths: 12, // Gratiszeit für Gründer (muss zur Datenbank-Migration passen)
-  supportEmail: "kontakt@example.de",
+  supportEmail: "kontakt@haendlerdeal.de",
+  // Betreiber laut Impressum. Leere Felder werden im Impressum weggelassen.
   company: {
-    name: "[Firmenname eintragen]",
-    street: "[Straße und Hausnummer]",
-    city: "[PLZ Ort]",
-    represented: "[Vertretungsberechtigte Person]",
-    register: "[Registergericht und Nummer]",
-    vatId: "[USt-IdNr.]",
-    phone: "[Telefon]",
+    name: "nordgut8en",
+    represented: "Mehmet Selim Sasioglu", // Inhaber
+    street: "Schmalbachstraße 17",
+    city: "38112 Braunschweig",
+    phone: "0155 69249519",
+    register: "", // kein Handelsregistereintrag
+    vatId: "", // keine USt-IdNr.
   },
+  // Kleinunternehmerregelung (§ 19 UStG): keine Umsatzsteuer auf die Plattformgebühren.
+  // Bei Überschreiten der Umsatzgrenze auf false stellen; dann gelten alle Preise zzgl. MwSt.
+  smallBusiness: true,
 } as const;
+
+// Zusatz hinter Preisangaben: "zzgl. MwSt." oder nichts (Kleinunternehmer)
+export function vatSuffix(lead = " ") {
+  return site.smallBusiness ? "" : `${lead}zzgl. MwSt.`;
+}
+export const vatNote = site.smallBusiness
+  ? "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet."
+  : "Alle Preise zuzüglich gesetzlicher Umsatzsteuer.";
 
 // Öffentliche Adresse: ausdrücklich gesetzt, sonst die Produktionsadresse von Vercel, sonst lokal
 export const siteUrl =

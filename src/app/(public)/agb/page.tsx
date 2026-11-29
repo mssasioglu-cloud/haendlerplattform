@@ -1,4 +1,4 @@
-import { site, euro } from "@/config/site";
+import { site, euro, vatNote } from "@/config/site";
 import { DraftBanner } from "@/components/DraftBanner";
 
 export const metadata = { title: "AGB" };
@@ -11,7 +11,7 @@ export default function Agb() {
       <h2>§ 1 Geltungsbereich und Vertragspartner</h2>
       <p>
         Diese Bedingungen gelten für die Nutzung der Online-Plattform {site.name} (nachfolgend „Plattform“),
-        betrieben von {site.company.name} (nachfolgend „Betreiber“). Die Plattform richtet sich ausschließlich an
+        betrieben von {site.company.name}, Inhaber {site.company.represented}, {site.company.street}, {site.company.city} (nachfolgend „Betreiber“). Die Plattform richtet sich ausschließlich an
         Unternehmer im Sinne des § 14 BGB. Verbraucher im Sinne des § 13 BGB sind von der Nutzung ausgeschlossen.
       </p>
       <h2>§ 2 Leistung der Plattform</h2>
@@ -31,8 +31,8 @@ export default function Agb() {
       </ul>
       <h2>§ 4 Preise und Zahlung</h2>
       <ul>
-        <li>Die Nutzung kostet {euro(site.priceMonthly)} pro Monat bei monatlicher Zahlung oder {euro(site.priceYearlyMonthly * 12)} pro Jahr bei jährlicher Zahlung, jeweils zuzüglich gesetzlicher Umsatzsteuer, und umfasst eine unbegrenzte Anzahl an Inseraten.</li>
-        <li>Die ersten {site.foundingSlots} freigeschalteten Nutzer („Gründerplätze“) nutzen die Plattform ab Freischaltung {site.foundingFreeMonths} Monate kostenfrei. Danach gilt für sie dauerhaft ein Gründerpreis von {euro(site.founderPrice)} pro Monat zuzüglich Umsatzsteuer, solange das Abonnement ohne Unterbrechung besteht und der Account nicht wegen Verstößen gesperrt wird. Ohne gebuchtes Abonnement endet der Zugang mit Ablauf der Gratiszeit.</li>
+        <li>Die Nutzung kostet {euro(site.priceMonthly)} pro Monat bei monatlicher Zahlung oder {euro(site.priceYearlyMonthly * 12)} pro Jahr bei jährlicher Zahlung, und umfasst eine unbegrenzte Anzahl an Inseraten. {vatNote}</li>
+        <li>Die ersten {site.foundingSlots} freigeschalteten Nutzer („Gründerplätze“) nutzen die Plattform ab Freischaltung {site.foundingFreeMonths} Monate kostenfrei. Danach gilt für sie dauerhaft ein Gründerpreis von {euro(site.founderPrice)} pro Monat, solange das Abonnement ohne Unterbrechung besteht und der Account nicht wegen Verstößen gesperrt wird. Ohne gebuchtes Abonnement endet der Zugang mit Ablauf der Gratiszeit.</li>
         <li>Die Abrechnung erfolgt monatlich im Voraus über den Zahlungsdienstleister Stripe.</li>
       </ul>
       <h2>§ 5 Laufzeit und Kündigung</h2>

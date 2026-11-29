@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { stripeConfigured } from "@/lib/stripe";
 import { startCheckout } from "@/app/actions/billing";
 import { SubmitButton } from "@/components/SubmitButton";
-import { site, euro } from "@/config/site";
+import { site, euro, vatSuffix, vatNote } from "@/config/site";
 import { dateDe } from "@/lib/format";
 
 export const metadata = { title: "Abo" };
@@ -43,7 +43,7 @@ export default async function Abo({ searchParams }: { searchParams: Promise<{ er
               Die {site.foundingFreeMonths} kostenlosen Monate endeten am {dateDe(s.dealer.founding_free_until)}. Als
               Gründungsmitglied behalten Sie Ihren Gründerpreis dauerhaft:
             </p>
-            <p className="price mt-4 text-5xl">{euro(site.founderPrice)} <span className="text-lg text-muted">/ Monat zzgl. MwSt.</span></p>
+            <p className="price mt-4 text-5xl">{euro(site.founderPrice)} <span className="text-lg text-muted">/ Monat{vatSuffix()}</span></p>
             <p className="mt-1 text-xs text-muted">statt {euro(site.priceMonthly)}, monatlich kündbar</p>
           </>
         ) : (
@@ -72,19 +72,19 @@ export default async function Abo({ searchParams }: { searchParams: Promise<{ er
               <input type="hidden" name="plan" value="monatlich" />
               <p className="eyebrow">Monatlich</p>
               <p className="price mt-2 text-4xl">{euro(site.priceMonthly)}</p>
-              <p className="text-xs text-muted">pro Monat zzgl. MwSt., monatlich kündbar</p>
+              <p className="text-xs text-muted">pro Monat{vatSuffix()}, monatlich kündbar</p>
               <SubmitButton className="btn btn-secondary mt-4" disabled={!ready}>Monatlich buchen</SubmitButton>
             </form>
             <form action={startCheckout} className="card flex flex-col border-2 border-accent p-4">
               <input type="hidden" name="plan" value="jaehrlich" />
               <p className="eyebrow">Jährlich · 20 % günstiger</p>
               <p className="price mt-2 text-4xl">{euro(site.priceYearlyMonthly)}</p>
-              <p className="text-xs text-muted">pro Monat, {euro(site.priceYearlyMonthly * 12)} jährlich zzgl. MwSt.</p>
+              <p className="text-xs text-muted">pro Monat, {euro(site.priceYearlyMonthly * 12)} jährlich{vatSuffix()}</p>
               <SubmitButton className="btn btn-primary mt-4" disabled={!ready}>Jährlich buchen</SubmitButton>
             </form>
           </div>
         )}
-        <p className="mt-3 text-xs text-muted">Zahlung per Karte oder SEPA-Lastschrift über Stripe.</p>
+        <p className="mt-3 text-xs text-muted">Zahlung per Karte oder SEPA-Lastschrift über Stripe. {vatNote}</p>
       </div>
     </div>
   );
