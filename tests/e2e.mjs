@@ -843,12 +843,17 @@ try {
       const m = (list.messages ?? [])[0];
       if (m) {
         const full = await (await fetch(`${MAIL}/message/${m.ID}`)).json();
-        link = ((full.HTML || full.Text || "").match(/https?:\/\/[^"'\s<>]+verify[^"'\s<>]+/) || [])[0]?.replace(/&amp;/g, "&") ?? null;
+        link = ((full.HTML || full.Text || "").match(/https?:\/\/[^"'\s<>]+(?:verify|token_hash)[^"'\s<>]+/) || [])[0]?.replace(/&amp;/g, "&") ?? null;
       }
       if (!link) await p.waitForTimeout(500);
     }
     check("Mail mit Link zum Zurücksetzen verschickt", !!link);
+    await anon.close();
+    // Link auf einem anderen Gerät öffnen (frischer Browser ohne Cookies)
+    const other = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p2 = await other.newPage();
     if (link) {
+      const p = p2;
       await p.goto(link);
       await p.waitForURL("**/passwort-neu");
       await p.waitForLoadState("networkidle");
@@ -862,9 +867,14 @@ try {
       await p.fill("#pw-repeat", "NeuesPasswort99");
       await p.getByRole("button", { name: "Passwort speichern" }).click();
       await p.waitForURL("**/suche");
-      check("Neues Passwort gesetzt, Händler ist angemeldet", p.url().endsWith("/suche"));
+      check("Neues Passwort gesetzt (Link auf anderem Gerät geöffnet), Händler ist angemeldet", p.url().endsWith("/suche"));
     }
-    await anon.close();
+    await other.close();
+    const stray = await browser.newContext();
+    const sp = await stray.newPage();
+    await sp.goto(`${BASE}/?code=ungueltig`);
+    check("Link-Code auf der Startseite wird ausgewertet statt ignoriert", sp.url().includes("/login?fehler=link"), sp.url());
+    await stray.close();
 
     const fresh = await browser.newContext();
     const fp = await fresh.newPage();

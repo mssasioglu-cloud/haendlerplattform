@@ -4,6 +4,14 @@ import { AUTH_COOKIE } from "@/lib/supabase/shared";
 
 // Erneuert die Supabase-Sitzung bei jedem Seitenaufruf.
 export async function proxy(request: NextRequest) {
+  // Supabase leitet Bestätigungs- und Passwort-Links auf die Startseite, wenn die Zieladresse dort nicht
+  // freigegeben ist. Solche Links hier an die Bestätigungsseite weitergeben.
+  const { pathname, searchParams } = request.nextUrl;
+  if (pathname === "/" && (searchParams.has("code") || searchParams.has("token_hash"))) {
+    const target = request.nextUrl.clone();
+    target.pathname = "/auth/confirm";
+    return NextResponse.redirect(target);
+  }
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

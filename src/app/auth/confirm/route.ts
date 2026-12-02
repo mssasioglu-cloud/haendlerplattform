@@ -14,13 +14,24 @@ export async function GET(request: NextRequest) {
 
   const supabase = await createClient();
   let ok = false;
-  if (code) ok = !(await supabase.auth.exchangeCodeForSession(code)).error;
+  let recoveryLink = false;
+  if (code) {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    ok = !error;
+    // Ohne type/next (z. B. über die Startseite umgeleitet): Passwort-Link am Zeitpunkt der Anforderung erkennen
+    const u = data?.user;
+    if (ok && u?.recovery_sent_at && !type && !next) {
+      const sent = new Date(u.recovery_sent_at).getTime();
+      const other = Math.max(new Date(u.confirmation_sent_at ?? 0).getTime(), new Date(u.email_confirmed_at ?? 0).getTime());
+      recoveryLink = Date.now() - sent < 3600_000 && sent > other;
+    }
+  }
   else if (tokenHash && type) ok = !(await supabase.auth.verifyOtp({ token_hash: tokenHash, type })).error;
 
   if (!ok) {
     const recovery = type === "recovery" || next === "/passwort-neu";
     return NextResponse.redirect(new URL(recovery ? "/passwort-vergessen?fehler=link" : "/login?fehler=link", url.origin));
   }
-  const target = type === "recovery" ? "/passwort-neu" : next ?? "/onboarding";
+  const target = type === "recovery" || recoveryLink ? "/passwort-neu" : next ?? "/onboarding";
   return NextResponse.redirect(new URL(target, url.origin));
 }

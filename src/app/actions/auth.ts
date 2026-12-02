@@ -1,4 +1,5 @@
 "use server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -92,7 +93,11 @@ export async function completeOnboarding(input: {
 export async function requestPasswordReset(_: ActionState, fd: FormData): Promise<ActionState> {
   const email = String(fd.get("email") ?? "").trim();
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Bitte eine gültige E-Mail-Adresse eingeben." };
-  const supabase = await createClient();
+  // Ohne PKCE anfordern: Der Link aus der Mail funktioniert dann auch auf einem anderen Gerät
+  // (z. B. Mail am Handy geöffnet). Die Vorlage verlinkt auf /auth/confirm?token_hash=…&type=recovery.
+  const supabase = createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: absoluteUrl("/auth/confirm?next=/passwort-neu"),
   });
