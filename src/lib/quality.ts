@@ -6,6 +6,8 @@ export type QualityInput = {
   photos: number; mileage: string; first_registration: string; fuel: string; transmission: string; power_kw: string;
   accident_free: string; defects: string[]; no_known_defects: boolean; color: string; hu_until: string; owners: string;
   features: string[]; description: string; damage_notes: string; vin: string; category: string;
+  // Import aus dem Händlerprogramm: Händler hat bestätigt, dass Mängel in der Beschreibung stehen
+  defects_in_description?: boolean;
 };
 
 export const COMPLETE_FROM = 80;
@@ -21,7 +23,7 @@ export function quality(v: QualityInput) {
     [5, filled(v.transmission), "Getriebe"],
     [5, filled(v.power_kw), "Leistung"],
     [10, v.accident_free === "ja" || v.accident_free === "nein", "Unfallfrei ja/nein"],
-    [10, v.defects.length > 0 || v.no_known_defects, "Mängelangabe"],
+    [10, v.defects.length > 0 || v.no_known_defects || !!v.defects_in_description, "Mängelangabe"],
     [3, filled(v.color), "Farbe"],
     [5, filled(v.hu_until), "HU bis"],
     [4, filled(v.owners), "Anzahl Vorbesitzer"],
@@ -41,6 +43,6 @@ export function requiredMissing(v: QualityInput) {
   if (v.mileage.trim() === "") m.push("Kilometerstand");
   if (v.first_registration.trim() === "") m.push("Erstzulassung");
   if (v.accident_free !== "ja" && v.accident_free !== "nein") m.push("Unfallfrei ja oder nein");
-  if (v.defects.length === 0 && !v.no_known_defects) m.push("Mängel ankreuzen oder „Keine bekannten Mängel“ bestätigen");
+  if (v.defects.length === 0 && !v.no_known_defects && !v.defects_in_description) m.push("Mängel ankreuzen oder „Keine bekannten Mängel“ bestätigen");
   return m;
 }

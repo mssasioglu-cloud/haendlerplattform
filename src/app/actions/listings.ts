@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAccess } from "@/lib/auth";
-import { sendMail } from "@/lib/mail";
-import { absoluteUrl, eur } from "@/lib/format";
+import { notifySavedSearches } from "@/lib/notify";
 import { CATEGORIES, FUELS, TRANSMISSIONS, FEATURES, DEFECTS } from "@/lib/vehicle";
 import { quality, requiredMissing } from "@/lib/quality";
 import { isValidVin, normalizeVin } from "@/lib/vin";
@@ -75,6 +74,7 @@ export async function saveListing(input: ListingInput, imagePaths: string[], id?
     damage_notes: input.damage_notes.trim().slice(0, 4000),
     defects,
     no_known_defects: q.no_known_defects,
+    defects_in_description: false, // nach dem Bearbeiten gilt die Mängel-Checkliste
     quality_score: quality(q).score,
     description: input.description.trim().slice(0, 6000),
     features: input.features.filter((f) => allFeatures.includes(f)),
@@ -120,19 +120,6 @@ export async function saveListing(input: ListingInput, imagePaths: string[], id?
   revalidatePath("/suche");
   revalidatePath("/meine-inserate");
   redirect(`/inserat/${listingId}`);
-}
-
-async function notifySavedSearches(listingId: string, title: string, price: number) {
-  try {
-    const { data } = await createAdminClient().rpc("match_saved_searches", { p_listing: listingId });
-    const rows = (data ?? []) as { search_name: string; email: string }[];
-    await Promise.all(rows.slice(0, 200).map((r) =>
-      sendMail(r.email, `Neuer Treffer für „${r.search_name}“: ${title}`,
-        `Zu Ihrem Suchauftrag „${r.search_name}“ wurde ein neues Fahrzeug eingestellt:\n\n${title} für ${eur(price)}\n${absoluteUrl(`/inserat/${listingId}`)}`),
-    ));
-  } catch (e) {
-    console.error("Suchauftrag-Benachrichtigung fehlgeschlagen:", e);
-  }
 }
 
 export async function setListingStatus(fd: FormData) {

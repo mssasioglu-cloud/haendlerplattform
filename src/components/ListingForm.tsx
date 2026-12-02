@@ -6,6 +6,7 @@ import { CATEGORIES, FUELS, TRANSMISSIONS, COLORS, MAKES, ALL_MAKES, FEATURES, E
 import { quality, requiredMissing } from "@/lib/quality";
 import { isValidVin, normalizeVin, vinRequired, VIN_PATTERN } from "@/lib/vin";
 import { imageUrl } from "@/lib/format";
+import { shrink } from "@/lib/images";
 
 const MAX_IMAGES = 20;
 
@@ -15,18 +16,6 @@ const empty: ListingInput = {
   damage_notes: "", defects: [], no_known_defects: false, description: "", features: [], extra: {}, price: "", vat_type: "differenz", price_is_net: false,
   urgent: false, zip: "", b2b: false,
 };
-
-// Verkleinert ein Foto im Browser auf max. 1600 px Kantenlänge (JPEG), damit der Upload auch mobil schnell geht.
-async function shrink(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Bild konnte nicht verarbeitet werden"))), "image/jpeg", 0.82));
-}
 
 export function ListingForm({ userId, id, initial, initialImages = [], defaultZip = "", draft }: {
   userId: string; id?: string; initial?: Partial<ListingInput>; initialImages?: string[]; defaultZip?: string; draft?: boolean;

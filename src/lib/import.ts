@@ -140,7 +140,7 @@ function parseBool(v: Cell): boolean | null {
   return null;
 }
 
-function parseCategory(v: Cell): string | null {
+export function parseCategory(v: Cell): string | null {
   const n = norm(text(v));
   if (!n) return null;
   const direct = CATEGORIES.find((c) => c.value === n || norm(c.label) === n);
@@ -153,7 +153,7 @@ function parseCategory(v: Cell): string | null {
   return null;
 }
 
-function parseColor(v: Cell): string | null {
+export function parseColor(v: Cell): string | null {
   const s = text(v);
   if (!s) return null;
   const hit = COLORS.find((c) => norm(c) === norm(s) || norm(s).startsWith(norm(c)));

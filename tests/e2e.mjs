@@ -708,6 +708,96 @@ try {
     sql(`alter table public.listings enable trigger listings_before_write`);
   }
 
+  console.log("\n14d. mobile.de-Export aus dem Händlerprogramm");
+  {
+    const { zipSync } = createRequire(import.meta.url)("fflate");
+    const tag = String(run % 1000000).padStart(6, "0");
+    const m1 = `WVWZZZAUZ${tag}MA`, m2 = `WDD2050041${tag}B`, m4 = `WAUZZZF4${tag}MDE`;
+    const C = { id: 1, kat: 2, marke: 3, modell: 4, kw: 5, hu: 6, ez: 8, km: 9, preis: 10, mwst: 11, vin: 14, farbe: 16, klima: 17,
+      hp: 23, text: 25, bild: 26, satz: 29, navi: 37, sitzheizung: 101, kraftstoff: 109, getriebe: 110, vorbesitzer: 158, unfall: 196 };
+    const mrow = (o) => {
+      const cells = Array.from({ length: 207 }, () => "");
+      for (const [k, v] of Object.entries(o)) cells[C[k]] = String(v);
+      // Text in Anführungszeichen, innere Anführungszeichen verdoppelt
+      return cells.map((c) => (c === "" || /^[\d.]+$/.test(c) ? c : `"${c.replace(/"/g, '""')}"`)).join(";");
+    };
+    const iso885915 = (str) => Buffer.from([...str].map((ch) => { const c = ch.charCodeAt(0); return c === 0x20ac ? 0xa4 : c < 256 ? c : 0x3f; }));
+    const r1 = (hp) => mrow({ id: "HD-1", kat: "Car.Limousine", marke: "VW", modell: "Golf 2.0 TDI", kw: 110, hu: "08.2027", ez: "03.2019",
+      km: 76500, preis: 14990, hp, mwst: 1, vin: m1, farbe: "Weiß", klima: 2, navi: 1, sitzheizung: 1, kraftstoff: 2, getriebe: 3,
+      vorbesitzer: 2, unfall: 0, text: 'Gepflegter Golf.\\\\* Steinschlag Frontscheibe\\\\* 17" Felgen mit **Kratzern**' });
+    const r2 = mrow({ id: "HD-2", kat: "Car.EstateCar", marke: "MERCEDES-BENZ", modell: "C 220 d T", kw: 143, ez: "01.06.2020", km: 98000,
+      preis: "20000.00", mwst: 0, satz: 19, vin: m2, kraftstoff: 2, getriebe: 3, unfall: 0, bild: "BILD2" });
+    const r3 = mrow({ id: "HD-3", kat: "VanUpTo7500.BoxVan", marke: "FORD", modell: "Transit", preis: 9000, mwst: 1 });
+    const r4 = mrow({ id: "HD-4", kat: "Car.SmallCar", marke: "AUDI", modell: "A1", ez: "05.2018", km: 50000, preis: 11000, mwst: 1, vin: m4, unfall: 0 });
+    const img = (f) => new Uint8Array(fs.readFileSync(f));
+    const zipPath = path.join(SHOTS, "_mobilede.zip");
+    fs.writeFileSync(zipPath, zipSync({
+      "bestand.csv": new Uint8Array(iso885915([r1(13500), r2, r3, r4].join("\r\n"))),
+      "bilder/HD-1_1.jpg": img(photo1), "bilder/HD-1_2.jpg": img(photo2), "bilder/HD-1_3.jpg": img(photo3),
+      "bilder/BILD2_01.jpg": img(photo1), "bilder/BILD2_02.jpg": img(photo2),
+      "bilder/HD-4_1.jpg": img(photo3), "bilder/HD-4_2.jpg": img(photo2), "bilder/HD-4_3.jpg": img(photo1),
+    }));
+    sql(`insert into public.saved_searches (dealer_id, name, filters) values ('${b.id}', 'Golf', '{"marke":"Volkswagen"}')`);
+
+    await a.page.goto(`${BASE}/importieren`);
+    await a.page.waitForLoadState("networkidle");
+    await a.page.setInputFiles("#import-file", zipPath);
+    await a.page.getByTestId("mobilede-summary").waitFor({ timeout: 15000 });
+    const summary = (await a.page.getByTestId("mobilede-summary").innerText()).replace(/\s+/g, " ");
+    check("mobile.de-Format in ZIP erkannt (3 Fahrzeuge, 8 Fotos, 2 direkt online)", summary.includes("3 Fahrzeuge · 8 Fotos") && summary.includes("2 gehen direkt online"), summary);
+    check("Vorschau: Transporter ohne FIN mit Fehler", await a.page.getByText("fehlt: FIN").first().isVisible());
+    await shot(a.page, "32-mobilede-vorschau", true);
+    const go = a.page.getByRole("button", { name: /Fahrzeuge übernehmen/ });
+    await a.page.getByText("Ich biete diese Fahrzeuge ausschließlich").click();
+    check("Ohne Mängel-Bestätigung kein Import", await go.isDisabled());
+    await a.page.getByText("Schäden und Mängel stehen bei jedem Fahrzeug").click();
+    const logFile = process.env.SERVER_LOG;
+    const before = logFile ? fs.readFileSync(logFile, "utf8").length : 0;
+    await go.click();
+    await a.page.getByText("Bestand übernommen").waitFor({ timeout: 60000 });
+    const mres = async () => Promise.all(["Online", "Als Entwurf", "Aktualisiert", "Als verkauft markiert", "Übersprungen"].map(async (k) => (await a.page.getByTestId(`result-${k}`).innerText()).trim()));
+    check("Ergebnis: 2 online, 1 Entwurf, 1 übersprungen", (await mres()).join("/") === "2/1/0/0/1", (await mres()).join("/"));
+    await shot(a.page, "33-mobilede-ergebnis", true);
+    const g = (vin, cols) => sql(`select ${cols} from public.listings where vin='${vin}'`);
+    check("Werte aus festen Spalten (Marke, Händlerpreis, EZ, km, Diesel, Automatik, kW, Farbe, unfallfrei)",
+      g(m1, "make||'|'||model||'|'||price||'|'||vat_type||'|'||first_registration||'|'||mileage||'|'||fuel||'|'||transmission||'|'||power_kw||'|'||color||'|'||accident_free||'|'||owners||'|'||hu_until")
+        === "Volkswagen|Golf 2.0 TDI|13500|differenz|2019-03-01|76500|Diesel|Automatik|110|Weiß|true|2|2027-08-01");
+    check("Mit 3 Fotos direkt online, Mängel laut Beschreibung, Herkunft mobile.de",
+      g(m1, "status||'|'||defects_in_description||'|'||source||'|'||external_id||'|'||(select count(*) from public.listing_images i where i.listing_id=listings.id)") === "aktiv|true|mobilede|HD-1|3");
+    check("Ausstattung aus Kennzeichen übernommen", g(m1, "array_to_string(features, ',')") === "Klimaautomatik,Sitzheizung,Navigationssystem");
+    check("Beschreibung: Zeilenumbrüche und Anführungszeichen", g(m1, "description").includes("• 17\" Felgen mit Kratzern") && g(m1, "description").includes("Gepflegter Golf.\n"));
+    check("Mercedes: Netto, MwSt. ausweisbar, TT.MM.JJJJ, 2 Fotos → Entwurf",
+      g(m2, "make||'|'||price||'|'||vat_type||'|'||price_is_net||'|'||first_registration||'|'||status||'|'||(select count(*) from public.listing_images i where i.listing_id=listings.id)")
+        === "Mercedes-Benz|20000|ausweisbar|true|2020-06-01|entwurf|2");
+    const golfId = g(m1, "id");
+    await b.page.goto(`${BASE}/inserat/${golfId}`);
+    check("Inserat zeigt „Mängel laut Beschreibung“", await b.page.getByTestId("maengel-beschreibung").isVisible());
+    if (logFile) {
+      const log = fs.readFileSync(logFile, "utf8").slice(before);
+      check("Import löst Suchauftrags-Mail aus", log.includes(b.email) && log.includes("Volkswagen Golf"));
+    }
+
+    // Zweiter Lauf: neuer Preis für HD-1, HD-4 nicht mehr im Bestand
+    const csv2 = path.join(SHOTS, "_mobilede.csv");
+    fs.writeFileSync(csv2, iso885915([r1(12900), r2, r3].join("\n")));
+    await a.page.goto(`${BASE}/importieren`);
+    await a.page.waitForLoadState("networkidle");
+    await a.page.setInputFiles("#import-file", csv2);
+    await a.page.getByTestId("mobilede-summary").waitFor({ timeout: 15000 });
+    await a.page.getByText("Ich biete diese Fahrzeuge ausschließlich").click();
+    await a.page.getByText("Schäden und Mängel stehen bei jedem Fahrzeug").click();
+    await a.page.getByRole("button", { name: /Fahrzeuge übernehmen/ }).click();
+    await a.page.getByText("Bestand übernommen").waitFor({ timeout: 60000 });
+    check("Zweiter Lauf: 2 aktualisiert, 1 als verkauft markiert", (await mres()).join("/") === "0/1/2/1/1", (await mres()).join("/"));
+    check("Preis per interner Nummer aktualisiert, Fotos bleiben", g(m1, "price||'|'||status||'|'||(select count(*) from public.listing_images i where i.listing_id=listings.id)") === "12900|aktiv|3"
+      && sql(`select count(*) from public.listings where external_id='HD-1'`) === "1");
+    check("Fehlendes Fahrzeug verkauft, von Hand angelegtes bleibt aktiv",
+      g(m4, "status") === "verkauft" && sql(`select status from public.listings where id='${l1}'`) === "aktiv");
+
+    sql(`delete from public.listings where dealer_id='${a.id}' and source='mobilede'`);
+    sql(`delete from public.saved_searches where dealer_id='${b.id}' and name='Golf'`);
+  }
+
   console.log("\n15. Mobile Ansicht");
   {
     const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

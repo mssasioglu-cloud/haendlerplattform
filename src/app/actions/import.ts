@@ -88,7 +88,7 @@ export async function importListings(rows: Cell[][], mapping: Mapping, settings:
     });
     toInsert.push({
       ...base, dealer_id: s.userId, vin: v.vin, description: v.description, accident_free: v.accident_free,
-      status: "entwurf", quality_score: q.score, b2b_confirmed: true, _row: row,
+      status: "entwurf", source: "tabelle", quality_score: q.score, b2b_confirmed: true, _row: row,
     });
   }
 

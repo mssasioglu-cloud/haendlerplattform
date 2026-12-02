@@ -4,32 +4,60 @@ import { useMemo, useState, useTransition } from "react";
 import { autoMap, readRow, IMPORT_FIELDS, MAX_IMPORT_ROWS, type ImportField, type ImportSettings, type Mapping } from "@/lib/import";
 import { importListings, type ImportResult } from "@/app/actions/import";
 import { CATEGORIES } from "@/lib/vehicle";
+import { isMobileDeFormat } from "@/lib/import-mobilede";
+import { MobileDeImport } from "./MobileDeImport";
 
 type Cell = string | number | boolean | null;
 
-// CSV als Text lesen: erst UTF-8, bei kaputten Umlauten erneut als Windows-1252 (typischer Excel-Export)
-async function readCsvText(file: File) {
-  const buf = await file.arrayBuffer();
-  const utf8 = new TextDecoder("utf-8").decode(buf);
-  return utf8.includes("�") ? new TextDecoder("windows-1252").decode(buf) : utf8.replace(/^﻿/, "");
+// Text dekodieren: erst UTF-8, sonst als Windows-1252 (typischer Excel-Export) bzw. ISO-8859-15 (mobile.de-Format)
+function decode(buf: Uint8Array | ArrayBuffer, fallback: "windows-1252" | "iso-8859-15") {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buf).replace(/^\uFEFF/, "");
+  } catch {
+    return new TextDecoder(fallback).decode(buf);
+  }
 }
 
-async function parseFile(file: File): Promise<Cell[][]> {
+async function parseCsv(buf: Uint8Array | ArrayBuffer): Promise<{ rows: Cell[][]; mobileDe: boolean }> {
+  const Papa = (await import("papaparse")).default;
+  const parse = (text: string) => {
+    const firstLine = text.slice(0, text.indexOf("\n") >>> 0);
+    const delimiter = (firstLine.match(/;/g)?.length ?? 0) > 50 ? ";" : undefined;
+    return Papa.parse<string[]>(text, { skipEmptyLines: "greedy", delimiter }).data;
+  };
+  const rows = parse(decode(buf, "windows-1252"));
+  if (!isMobileDeFormat(rows)) return { rows, mobileDe: false };
+  return { rows: parse(decode(buf, "iso-8859-15")), mobileDe: true };
+}
+
+type Parsed = { rows: Cell[][]; mobileDe: boolean; zip?: Uint8Array; imageNames?: string[] };
+
+async function parseFile(file: File): Promise<Parsed> {
   const name = file.name.toLowerCase();
   if (name.endsWith(".xlsx")) {
     const { readSheet } = await import("read-excel-file/browser");
     const data = await readSheet(file);
-    return data.map((r) => r.map((c) => (c instanceof Date ? c.toISOString() : (c as Cell))));
+    return { rows: data.map((r) => r.map((c) => (c instanceof Date ? c.toISOString() : (c as Cell)))), mobileDe: false };
   }
-  if (name.endsWith(".csv") || name.endsWith(".txt")) {
-    const Papa = (await import("papaparse")).default;
-    const result = Papa.parse<string[]>(await readCsvText(file), { skipEmptyLines: "greedy" });
-    return result.data;
+  if (name.endsWith(".csv") || name.endsWith(".txt")) return parseCsv(await file.arrayBuffer());
+  if (name.endsWith(".zip")) {
+    // ZIP aus dem Händlerprogramm: eine CSV-Datei im mobile.de-Format plus Fotos
+    const { unzipSync } = await import("fflate");
+    const zip = new Uint8Array(await file.arrayBuffer());
+    const names: string[] = [];
+    unzipSync(zip, { filter: (f) => { names.push(f.name); return false; } });
+    const csvName = names.find((n) => /\.(csv|txt)$/i.test(n) && !n.split("/").pop()!.startsWith("."));
+    if (!csvName) throw new Error("In der ZIP-Datei wurde keine CSV-Datei gefunden.");
+    const csv = unzipSync(zip, { filter: (f) => f.name === csvName })[csvName];
+    const parsed = await parseCsv(csv);
+    if (!parsed.mobileDe) throw new Error("Die CSV-Datei in der ZIP ist nicht im mobile.de-Format. Tabellen bitte direkt als .xlsx oder .csv hochladen.");
+    return { ...parsed, zip, imageNames: names.filter((n) => /\.(jpe?g|png|webp)$/i.test(n)) };
   }
-  throw new Error("Bitte eine .xlsx- oder .csv-Datei wählen. Alte .xls-Dateien bitte in Excel als .xlsx speichern.");
+  throw new Error("Bitte eine .xlsx-, .csv- oder .zip-Datei wählen. Alte .xls-Dateien bitte in Excel als .xlsx speichern.");
 }
 
-export function ImportWizard({ defaultZip }: { defaultZip: string }) {
+export function ImportWizard({ defaultZip, userId }: { defaultZip: string; userId: string }) {
+  const [mobileDe, setMobileDe] = useState<{ name: string; rows: string[][]; zip: Uint8Array | null; imageNames: string[] } | null>(null);
   const [fileName, setFileName] = useState("");
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<Cell[][]>([]);
@@ -43,9 +71,19 @@ export function ImportWizard({ defaultZip }: { defaultZip: string }) {
   async function onFile(file: File | undefined) {
     setError(null);
     setResult(null);
+    setMobileDe(null);
     if (!file) return;
     try {
-      const data = (await parseFile(file)).filter((r) => r.some((c) => c != null && String(c).trim() !== ""));
+      const parsed = await parseFile(file);
+      const data = parsed.rows.filter((r) => r.some((c) => c != null && String(c).trim() !== ""));
+      if (parsed.mobileDe) {
+        if (data.length > MAX_IMPORT_ROWS) throw new Error(`Die Datei enthält ${data.length} Fahrzeuge. Höchstens ${MAX_IMPORT_ROWS} pro Import.`);
+        setHeaders([]);
+        setRows([]);
+        setFileName(file.name);
+        setMobileDe({ name: file.name, rows: data.map((r) => r.map((c) => String(c ?? ""))), zip: parsed.zip ?? null, imageNames: parsed.imageNames ?? [] });
+        return;
+      }
       if (data.length < 2) throw new Error("Die Datei enthält keine Fahrzeuge. Die erste Zeile muss die Spaltennamen enthalten.");
       if (data.length - 1 > MAX_IMPORT_ROWS) throw new Error(`Die Datei enthält ${data.length - 1} Zeilen. Höchstens ${MAX_IMPORT_ROWS} pro Import, bitte aufteilen.`);
       const head = data[0].map((h) => String(h ?? "").trim());
@@ -78,6 +116,13 @@ export function ImportWizard({ defaultZip }: { defaultZip: string }) {
       if (res.error) setError(res.error);
       else { setResult(res); setRows([]); setHeaders([]); }
     });
+  }
+
+  if (mobileDe) {
+    return (
+      <MobileDeImport fileName={mobileDe.name} rows={mobileDe.rows} zip={mobileDe.zip} imageNames={mobileDe.imageNames}
+        defaultZip={defaultZip} userId={userId} onReset={() => { setMobileDe(null); setFileName(""); }} />
+    );
   }
 
   if (result) {
@@ -118,13 +163,13 @@ export function ImportWizard({ defaultZip }: { defaultZip: string }) {
       <section className="card p-5">
         <h2 className="h2">1. Datei wählen</h2>
         <p className="mt-1 text-sm text-muted">
-          Excel (.xlsx) oder CSV. Die erste Zeile muss die Spaltennamen enthalten.{" "}
-          <a href="/importieren/vorlage" className="link">Vorlage herunterladen</a>
+          Excel (.xlsx) oder CSV mit Spaltennamen in der ersten Zeile (<a href="/importieren/vorlage" className="link">Vorlage herunterladen</a>) oder die mobile.de-Exportdatei
+          Ihres Händlerprogramms (.csv oder .zip mit Fotos). Das Format erkennen wir automatisch.
         </p>
         <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-brand-200 bg-brand-50 px-4 py-8 text-center hover:border-ink">
           <span className="font-semibold">{fileName ? `Gewählt: ${fileName}` : "Datei auswählen"}</span>
           <span className="mt-1 text-xs text-muted">bis {MAX_IMPORT_ROWS} Fahrzeuge</span>
-          <input id="import-file" type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
+          <input id="import-file" type="file" accept=".xlsx,.csv,.txt,.zip" className="sr-only" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
       </section>
 

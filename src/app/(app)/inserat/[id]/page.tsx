@@ -113,9 +113,13 @@ export default async function Inserat({ params }: { params: Promise<{ id: string
             </ul>
           ) : l.no_known_defects ? (
             <p className="badge mb-2 bg-emerald-100 text-emerald-800">Laut Händler keine bekannten Mängel</p>
+          ) : l.defects_in_description ? (
+            <p className="badge mb-2 bg-accent-50 text-ink" data-testid="maengel-beschreibung">Mängel laut Beschreibung</p>
           ) : null}
           <p className="whitespace-pre-line text-sm">
-            {l.damage_notes || (l.defects?.length || l.no_known_defects ? "" : "Vom Händler wurden keine Mängel angegeben.")}
+            {l.damage_notes || (l.defects?.length || l.no_known_defects ? ""
+              : l.defects_in_description ? "Der Händler hat bestätigt, dass Schäden und Mängel in der Fahrzeugbeschreibung stehen."
+              : "Vom Händler wurden keine Mängel angegeben.")}
           </p>
         </section>
 

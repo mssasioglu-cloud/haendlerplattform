@@ -53,6 +53,9 @@ export type Listing = {
   damage_notes: string;
   defects: string[];
   no_known_defects: boolean;
+  defects_in_description?: boolean;
+  external_id?: string | null;
+  source?: string;
   quality_score: number;
   expires_at: string;
   previous_price_gross: number | null;
