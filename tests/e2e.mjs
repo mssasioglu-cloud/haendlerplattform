@@ -580,6 +580,134 @@ try {
       && sql("select count(*) from public.saved_searches where name like 'Demo: %'") === "0");
   }
 
+  console.log("\n14c. Bestandsimport");
+  {
+    const tpl = await a.page.request.get(`${BASE}/importieren/vorlage`);
+    check("Vorlage zum Herunterladen", tpl.status() === 200 && (await tpl.text()).includes("Marke;Modell"));
+
+    const tag = String(run % 1000000).padStart(6, "0");
+    const v1 = `WF0XXXGCDX${tag}A`, v2 = `W0L0AHL48${tag}BC`, v5 = `VF1RJA00${tag}DEF`, vx = `VSSZZZKJZ${tag}GH`;
+    const golfVin = sql(`select vin from public.listings where id='${l1}'`);
+    // Fremdes aktives Inserat mit FIN v5 (gehört dem Admin)
+    sql(`insert into public.listings (dealer_id, category, make, model, price, vat_type, zip, b2b_confirmed, vin, status) values ('${admin.id}', 'pkw', 'Renault', 'Clio', 5000, 'differenz', '50667', true, '${v5}', 'aktiv')`);
+    const csvRows = [
+      ["Hersteller", "Modell", "Ausführung", "Fahrgestellnummer", "EZ", "Laufleistung", "VK-Preis", "Kraftstoffart", "Getriebeart", "PS", "Farbe", "Unfallfrei"],
+      ["Ford", "Focus", "Titanium Grün", v1, "03.2019", "76.500 km", "9.990,00 €", "Super", "Manuell", "125", "Blau", "ja"],
+      ["Opel", "Astra", "Edition", v2, "2020-07", "45000", "12500", "Diesel", "Automatik", "130", "Weiß", "nein"],
+      ["Fiat", "Panda", "", `ZFA31200${tag}KLM`, "11/2016", "98000", "", "Benzin", "Schaltung", "69", "Rot", "ja"],
+      ["Seat", "Ibiza", "FR", "ABC123", "2018", "60000", "8900", "Benzin", "DSG", "110", "Grau", "ja"],
+      ["Renault", "Clio", "Zen", v5, "2019", "50000", "7000", "Benzin", "Manuell", "90", "Rot", "ja"],
+      ["Volkswagen", "Golf", "2.0 TDI Highline", golfVin, "05/2018", "99000", "11500", "Diesel", "Manuell", "150", "Silber", "ja"],
+    ];
+    const csvPath = path.join(SHOTS, "_import.csv");
+    // Windows-1252 wie ein typischer Excel-Export
+    const latin1 = (str) => Buffer.from([...str].map((ch) => { const c = ch.charCodeAt(0); return c === 0x20ac ? 0x80 : c < 256 ? c : 0x3f; }));
+    fs.writeFileSync(csvPath, latin1(csvRows.map((r) => r.join(";")).join("\r\n")));
+
+    const importFile = async (file) => {
+      await a.page.goto(`${BASE}/importieren`);
+      await a.page.waitForLoadState("networkidle");
+      await a.page.setInputFiles("#import-file", file);
+      await a.page.getByTestId("preview-summary").waitFor();
+    };
+    await importFile(csvPath);
+    const mapped = await Promise.all([0, 3, 5, 6, 9].map((i) => a.page.locator(`#map-${i}`).inputValue()));
+    check("Spalten automatisch erkannt (Marke, FIN, km, Preis, PS)", mapped.join(",") === "make,vin,mileage,price,power_ps", mapped.join(","));
+    check("Vorschau: 4 bereit, 2 mit Fehlern", (await a.page.getByTestId("preview-summary").innerText()).replace(/\s+/g, " ").startsWith("4 bereit · 2 mit Fehlern"));
+    check("Fehlergrund in der Vorschau", await a.page.getByText("fehlt: Preis").first().isVisible() && await a.page.getByText("gültige FIN").first().isVisible());
+    await shot(a.page, "29-import-vorschau", true);
+    await a.page.getByText("Ich biete diese Fahrzeuge ausschließlich").click();
+    await a.page.getByRole("button", { name: /Fahrzeuge importieren/ }).click();
+    await a.page.getByText("Import abgeschlossen").waitFor({ timeout: 30000 });
+    const res = async () => Promise.all(["Neu als Entwurf", "Aktualisiert", "Übersprungen"].map(async (k) => (await a.page.getByTestId(`result-${k}`).innerText()).trim()));
+    check("Ergebnis: 2 neu, 1 aktualisiert, 3 übersprungen", (await res()).join("/") === "2/1/3", (await res()).join("/"));
+    await shot(a.page, "30-import-ergebnis", true);
+    check("Werte richtig gelesen (Umlaute, km, Preis, EZ, Kraftstoff, Getriebe, PS → kW)",
+      sql(`select variant||'|'||mileage||'|'||price||'|'||first_registration||'|'||fuel||'|'||transmission||'|'||power_kw||'|'||status from public.listings where vin='${v1}'`)
+        === "Titanium Grün|76500|9990|2019-03-01|Benzin|Schaltgetriebe|92|entwurf");
+    check("Opel: Automatik, nicht unfallfrei", sql(`select transmission||'|'||accident_free from public.listings where vin='${v2}'`) === "Automatik|false");
+    check("Eigenes Inserat per FIN aktualisiert (Preissenkung vermerkt)", sql(`select price||'|'||previous_price_gross||'|'||status from public.listings where id='${l1}'`) === "11500|11900|aktiv");
+    check("Fremde FIN nicht übernommen", sql(`select count(*) from public.listings where vin='${v5}'`) === "1");
+
+    await importFile(csvPath);
+    await a.page.getByText("Ich biete diese Fahrzeuge ausschließlich").click();
+    await a.page.getByRole("button", { name: /Fahrzeuge importieren/ }).click();
+    await a.page.getByText("Import abgeschlossen").waitFor({ timeout: 30000 });
+    check("Zweiter Import aktualisiert statt doppelt anzulegen", (await res()).join("/") === "0/3/3" && sql(`select count(*) from public.listings where vin='${v1}'`) === "1");
+
+    // Excel-Datei mit echtem Datumsfeld
+    const writeXlsxFile = (await import("write-excel-file/node")).default;
+    const xlsxPath = path.join(SHOTS, "_import.xlsx");
+    await writeXlsxFile([
+      [{ value: "Marke" }, { value: "Modell" }, { value: "FIN" }, { value: "Erstzulassung" }, { value: "km" }, { value: "Preis" }],
+      [{ value: "Seat" }, { value: "Leon" }, { value: vx }, { value: new Date(Date.UTC(2017, 8, 1)), type: Date, format: "mm/yyyy" }, { value: 88000, type: Number }, { value: 10900, type: Number }],
+    ]).toFile(xlsxPath);
+    await importFile(xlsxPath);
+    await a.page.getByText("Ich biete diese Fahrzeuge ausschließlich").click();
+    await a.page.getByRole("button", { name: /Fahrzeuge importieren/ }).click();
+    await a.page.getByText("Import abgeschlossen").waitFor({ timeout: 30000 });
+    check("Excel-Import mit Datumsfeld", sql(`select first_registration||'|'||mileage||'|'||price from public.listings where vin='${vx}'`) === "2017-09-01|88000|10900");
+
+    // Entwürfe sind für andere unsichtbar
+    await b.page.goto(`${BASE}/suche?marke=Ford`);
+    check("Entwurf nicht in der Suche anderer Händler", await b.page.getByRole("heading", { name: "0 Fahrzeuge" }).first().isVisible());
+    const apiDraft = await rest(`listings?select=id&vin=eq.${v1}`, tb);
+    check("Entwurf per API für andere nicht lesbar", Array.isArray(apiDraft.body) && apiDraft.body.length === 0);
+
+    // Veröffentlichen erst mit Fotos und Mängelangabe
+    sql(`insert into public.saved_searches (dealer_id, name, filters) values ('${b.id}', 'Ford', '{"marke":"Ford"}')`);
+    const fordId = sql(`select id from public.listings where vin='${v1}'`);
+    await a.page.goto(`${BASE}/inserat/${fordId}/bearbeiten`);
+    await a.page.waitForLoadState("networkidle");
+    check("Bearbeiten-Seite zeigt „Entwurf fertigstellen“", await a.page.getByRole("heading", { name: /Entwurf fertigstellen/ }).first().isVisible());
+    await a.page.getByLabel(/Pflichtbestätigung/).check();
+    await a.page.click('button:has-text("Inserat veröffentlichen")');
+    check("Ohne Fotos nicht veröffentlichbar", await a.page.getByText(/mindestens 3 Fotos/).first().waitFor({ timeout: 10000 }).then(() => true, () => false)
+      && sql(`select status from public.listings where id='${fordId}'`) === "entwurf");
+    await a.page.setInputFiles('input[type="file"]', [photo1, photo2, photo3]);
+    await a.page.waitForFunction(() => document.querySelectorAll('img[alt^="Foto "]').length === 3);
+    await a.page.getByLabel("Keine bekannten Mängel", { exact: true }).check();
+    const logFile = process.env.SERVER_LOG;
+    const before = logFile ? fs.readFileSync(logFile, "utf8").length : 0;
+    await a.page.click('button:has-text("Inserat veröffentlichen")');
+    await a.page.waitForURL(new RegExp(`/inserat/${fordId}$`));
+    check("Mit Fotos und Mängelangabe veröffentlicht", sql(`select status from public.listings where id='${fordId}'`) === "aktiv");
+    await b.page.goto(`${BASE}/suche?marke=Ford`);
+    check("Veröffentlichter Entwurf in der Suche sichtbar", await b.page.getByRole("heading", { name: "1 Fahrzeug" }).first().isVisible());
+    if (logFile) {
+      const log = fs.readFileSync(logFile, "utf8").slice(before);
+      check("Veröffentlichen löst Suchauftrags-Mail aus", log.includes(b.email) && log.includes("Ford Focus"));
+    }
+
+    // Entwurf-Ansicht und Löschen
+    const opelId = sql(`select id from public.listings where vin='${v2}'`);
+    await a.page.goto(`${BASE}/inserat/${opelId}`);
+    check("Entwurf zeigt nur „Fertigstellen“, keine Status-Knöpfe",
+      await a.page.getByRole("link", { name: "Fertigstellen und veröffentlichen" }).first().isVisible()
+      && (await a.page.getByRole("button", { name: "aktiv", exact: true }).count()) === 0);
+    await a.page.goto(`${BASE}/meine-inserate?filter=entwuerfe`);
+    await shot(a.page, "31-meine-inserate-entwuerfe", true);
+    await a.page.getByRole("link", { name: "Alle Entwürfe löschen" }).click();
+    await a.page.getByRole("button", { name: "Ja, löschen" }).click();
+    await a.page.getByText("Keine Fahrzeuge in dieser Ansicht.").first().waitFor();
+    check("Alle Entwürfe gelöscht, veröffentlichte bleiben",
+      sql(`select count(*) from public.listings where dealer_id='${a.id}' and status='entwurf'`) === "0"
+      && sql(`select status from public.listings where id='${fordId}'`) === "aktiv");
+
+    // Zu große Datei
+    const bigPath = path.join(SHOTS, "_import_gross.csv");
+    fs.writeFileSync(bigPath, ["Marke;Modell;FIN;Preis", ...Array.from({ length: 501 }, (_, i) => `Opel;Corsa;X${i};1000`)].join("\n"));
+    await a.page.goto(`${BASE}/importieren`);
+    await a.page.waitForLoadState("networkidle");
+    await a.page.setInputFiles("#import-file", bigPath);
+    check("Mehr als 500 Zeilen werden abgelehnt", await a.page.getByText(/Höchstens 500 pro Import/).first().waitFor({ timeout: 10000 }).then(() => true, () => false));
+    sql(`delete from public.listings where vin in ('${v5}', '${vx}', '${v1}')`);
+    sql(`delete from public.saved_searches where dealer_id='${b.id}' and name='Ford'`);
+    sql(`alter table public.listings disable trigger listings_before_write`);
+    sql(`update public.listings set price = 11900, previous_price_gross = null, price_changed_at = null where id='${l1}'`);
+    sql(`alter table public.listings enable trigger listings_before_write`);
+  }
+
   console.log("\n15. Mobile Ansicht");
   {
     const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

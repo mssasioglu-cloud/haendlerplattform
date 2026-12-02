@@ -28,8 +28,8 @@ async function shrink(file: File): Promise<Blob> {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Bild konnte nicht verarbeitet werden"))), "image/jpeg", 0.82));
 }
 
-export function ListingForm({ userId, id, initial, initialImages = [], defaultZip = "" }: {
-  userId: string; id?: string; initial?: Partial<ListingInput>; initialImages?: string[]; defaultZip?: string;
+export function ListingForm({ userId, id, initial, initialImages = [], defaultZip = "", draft }: {
+  userId: string; id?: string; initial?: Partial<ListingInput>; initialImages?: string[]; defaultZip?: string; draft?: boolean;
 }) {
   const [v, setV] = useState<ListingInput>({ ...empty, zip: defaultZip, ...initial });
   const [images, setImages] = useState<string[]>(initialImages);
@@ -282,7 +282,7 @@ export function ListingForm({ userId, id, initial, initialImages = [], defaultZi
           <span><strong>Pflichtbestätigung:</strong> {B2B_NOTICE} Die Angaben zum Fahrzeug sind nach bestem Wissen vollständig und richtig.</span>
         </label>
         <button className="btn btn-primary mt-4 px-6 py-3" disabled={busy || uploading > 0}>
-          {busy ? "Wird gespeichert …" : id ? "Änderungen speichern" : "Inserat veröffentlichen"}
+          {busy ? "Wird gespeichert …" : id && !draft ? "Änderungen speichern" : "Inserat veröffentlichen"}
         </button>
       </section>
     </form>

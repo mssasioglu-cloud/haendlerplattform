@@ -181,7 +181,17 @@ export default async function Inserat({ params }: { params: Promise<{ id: string
           </div>
         )}
 
-        {mine ? (
+        {mine && l.status === "entwurf" ? (
+          <div className="card space-y-2 p-5">
+            <p className="font-semibold">Entwurf</p>
+            <p className="text-sm text-muted">Noch nicht veröffentlicht und für andere Händler unsichtbar.</p>
+            <Link href={`/inserat/${l.id}/bearbeiten`} className="btn btn-primary w-full">Fertigstellen und veröffentlichen</Link>
+            <form action={deleteListing}>
+              <input type="hidden" name="id" value={l.id} />
+              <button className="btn btn-danger w-full">Entwurf löschen</button>
+            </form>
+          </div>
+        ) : mine ? (
           <div className="card space-y-2 p-5">
             <p className="font-semibold">Ihr Inserat</p>
             <p className={`num text-xs ${expired ? "font-semibold text-urgent" : "text-muted"}`}>

@@ -65,7 +65,7 @@ export type Listing = {
   price_is_net: boolean;
   price_gross: number;
   urgent: boolean;
-  status: "aktiv" | "reserviert" | "verkauft" | "deaktiviert";
+  status: "entwurf" | "aktiv" | "reserviert" | "verkauft" | "deaktiviert";
   zip: string;
   city: string;
   created_at: string;

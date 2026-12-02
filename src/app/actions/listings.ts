@@ -89,8 +89,16 @@ export async function saveListing(input: ListingInput, imagePaths: string[], id?
   };
 
   let listingId = id;
+  let publishedDraft = false;
   if (id) {
-    const { error } = await supabase.from("listings").update(row).eq("id", id).eq("dealer_id", s.userId);
+    // Ein Entwurf (z. B. aus dem Bestandsimport) wird beim Speichern veröffentlicht; die Pflichtangaben sind oben geprüft
+    const { data: current } = await supabase.from("listings").select("status").eq("id", id).eq("dealer_id", s.userId).maybeSingle();
+    if (!current) return { error: "Inserat nicht gefunden." };
+    publishedDraft = current.status === "entwurf";
+    const patch = publishedDraft
+      ? { ...row, status: "aktiv", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * 86400000).toISOString() }
+      : row;
+    const { error } = await supabase.from("listings").update(patch).eq("id", id).eq("dealer_id", s.userId);
     if (error) return { error: "Speichern fehlgeschlagen. Bitte Eingaben prüfen." };
   } else {
     const { data, error } = await supabase.from("listings").insert({ ...row, dealer_id: s.userId }).select("id").single();
@@ -107,7 +115,7 @@ export async function saveListing(input: ListingInput, imagePaths: string[], id?
     await supabase.from("listing_images").insert(paths.map((path, position) => ({ listing_id: listingId!, path, position })));
   }
 
-  if (!id) await notifySavedSearches(listingId!, `${row.make} ${row.model}`, price);
+  if (!id || publishedDraft) await notifySavedSearches(listingId!, `${row.make} ${row.model}`, price);
 
   revalidatePath("/suche");
   revalidatePath("/meine-inserate");
@@ -132,7 +140,8 @@ export async function setListingStatus(fd: FormData) {
   const status = String(fd.get("status"));
   if (!["aktiv", "reserviert", "verkauft", "deaktiviert"].includes(status)) return;
   const supabase = await createClient();
-  let q = supabase.from("listings").update({ status }).eq("id", String(fd.get("id")));
+  // Entwürfe werden nur über das Formular veröffentlicht, damit die Pflichtangaben greifen
+  let q = supabase.from("listings").update({ status }).eq("id", String(fd.get("id"))).neq("status", "entwurf");
   if (!s.dealer.is_admin) q = q.eq("dealer_id", s.userId);
   await q;
   revalidatePath("/meine-inserate");

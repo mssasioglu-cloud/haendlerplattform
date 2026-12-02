@@ -18,10 +18,14 @@ export default async function Bearbeiten({ params }: { params: Promise<{ id: str
 
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="h1 mb-5">Inserat bearbeiten</h1>
+      <h1 className="h1 mb-2">{l.status === "entwurf" ? "Entwurf fertigstellen" : "Inserat bearbeiten"}</h1>
+      {l.status === "entwurf" && (
+        <p className="notice notice-info mb-5">Ergänzen Sie mindestens 3 Fotos, Unfallfrei und die Mängelangabe. Mit „Inserat veröffentlichen“ geht das Fahrzeug online.</p>
+      )}
       <ListingForm
         userId={s.userId}
         id={id}
+        draft={l.status === "entwurf"}
         initialImages={(imgs ?? []).map((i) => i.path)}
         initial={{
           category: l.category, make: l.make, model: l.model, variant: l.variant,
